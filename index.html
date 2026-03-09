@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vibe & Noise Meter</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.4.0/dist/speech-commands.min.js"></script>
+    <style>
+        :root {
+            --primary: #00f2ff;
+            --secondary: #7000ff;
+            --bg: #0a0a0c;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: white;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 24px;
+            padding: 2rem;
+            width: 85%;
+            max-width: 400px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        h1 { font-size: 1.5rem; margin-bottom: 0.5rem; letter-spacing: 1px; }
+        p { color: #888; font-size: 0.9rem; }
+
+        .meter-container {
+            margin: 2rem 0;
+            position: relative;
+        }
+
+        /* Progress Bar Style */
+        .progress-box {
+            margin-bottom: 1.5rem;
+            text-align: left;
+        }
+
+        .label-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }
+
+        .bar-bg {
+            background: #222;
+            height: 12px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        #btn-start {
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(112, 0, 255, 0.3);
+            transition: 0.3s;
+        }
+
+        #btn-start:active { transform: scale(0.95); }
+
+        #status { font-size: 0.7rem; margin-top: 1rem; color: #444; }
+    </style>
+</head>
+<body>
+
+    <div class="glass-card">
+        <h1>VIBE CHECK 🎙️</h1>
+        <p>Library Monitoring System v1.0</p>
+
+        <div class="meter-container">
+            <div class="progress-box">
+                <div class="label-row">
+                    <span>✨ Aura / Kegantengan</span>
+                    <span id="val-ganteng">0%</span>
+                </div>
+                <div class="bar-bg">
+                    <div id="bar-ganteng" class="bar-fill" style="background: var(--primary);"></div>
+                </div>
+            </div>
+
+            <div class="progress-box">
+                <div class="label-row">
+                    <span>🤫 Noise Level</span>
+                    <span id="val-berisik">0%</span>
+                </div>
+                <div class="bar-bg">
+                    <div id="bar-berisik" class="bar-fill" style="background: var(--secondary);"></div>
+                </div>
+            </div>
+        </div>
+
+        <button id="btn-start" onclick="init()">START MONITORING</button>
+        <div id="status">Waiting for microphone permission...</div>
+    </div>
+
+    <script type="text/javascript">
+        // GANTI URL INI dengan link model dari Teachable Machine kamu!
+        const URL = "https://teachablemachine.withgoogle.com/models/MxMyNVOqo/"
+
+        async function createModel() {
+            const checkpointURL = URL + "model.json"; 
+            const metadataURL = URL + "metadata.json"; 
+
+            const recognizer = speechCommands.create(
+                "BROWSER_FFT", 
+                undefined, 
+                checkpointURL,
+                metadataURL);
+
+            await recognizer.ensureModelLoaded();
+            return recognizer;
+        }
+
+        async function init() {
+            const recognizer = await createModel();
+            const classLabels = recognizer.wordLabels(); // Ambil nama class
+            const statusDiv = document.getElementById("status");
+            const btn = document.getElementById("btn-start");
+
+            btn.style.display = "none";
+            statusDiv.innerText = "Listening... Mode: Active";
+
+            recognizer.listen(result => {
+                const scores = result.scores; 
+                
+                for (let i = 0; i < classLabels.length; i++) {
+                    const probability = (result.scores[i] * 100).toFixed(0);
+                    
+                    // Logika Update Bar (Sesuaikan index dengan urutan di TM kamu)
+                    // Misal: Index 1 = Ganteng, Index 2 = Berisik
+                    if (classLabels[i] === "Background Noise") { // Ganti nama sesuai label TM kamu
+                        document.getElementById("bar-ganteng").style.width = probability + "%";
+                        document.getElementById("val-ganteng").innerText = probability + "%";
+                    } 
+                    
+                    if (classLabels[i] === "noisy") { // Ganti nama sesuai label TM kamu
+                        document.getElementById("bar-berisik").style.width = probability + "%";
+                        document.getElementById("val-berisik").innerText = probability + "%";
+                    }
+                }
+            }, {
+                includeSpectrogram: true, 
+                probabilityThreshold: 0.75,
+                invokeCallbackOnNoiseAndUnknown: true,
+                overlapFactor: 0.50 
+            });
+        }
+    </script>
+</body>
+</html>
